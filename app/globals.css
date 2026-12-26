@@ -1,0 +1,19 @@
+@import 'tailwindcss';
+
+@theme {
+  --color-bg: #0a0d14;
+  --color-panel: #121722;
+  --color-line: #232a3a;
+  --color-muted: #8b93a7;
+  --color-accent: #f0b90b;
+  --color-up: #22c55e;
+  --color-down: #ef4444;
+}
+
+body { background: var(--color-bg); color: #e6e9f0; color-scheme: dark; }
+
+@layer components {
+  .card { @apply rounded-xl border border-line bg-panel p-4; }
+  .btn { @apply min-h-10 cursor-pointer rounded-lg bg-line px-3 py-2 text-sm hover:brightness-125 disabled:opacity-40; }
+  .input { @apply min-h-10 w-full rounded-lg border border-line bg-bg px-3 py-2 text-base outline-none focus:border-accent sm:text-sm; }
+}
