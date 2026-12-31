@@ -3,43 +3,85 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; connect-src https: http://localhost:*">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src https: http://localhost:*">
 <title>Coinfolio</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&display=swap">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<form id="login" class="card" hidden>
+<form id="login" hidden>
   <h1>Coinfolio</h1>
-  <label>Backend URL <input id="url" type="url" placeholder="https://coinfolio-api.onrender.com" required></label>
   <label>Dashboard password <input id="pass" type="password" autocomplete="current-password" required></label>
   <button>Open dashboard</button>
   <p id="loginError" class="neg" role="alert"></p>
 </form>
+
 <main id="app" hidden>
   <header>
     <h1>Coinfolio</h1>
     <span id="state" role="status"></span>
-    <select id="range" aria-label="Date range">
-      <option value="0">All time</option><option value="1">24 hours</option><option value="7">7 days</option>
-      <option value="30">30 days</option><option value="90">90 days</option>
-    </select>
+    <button id="alerts">Turn on fill alerts</button>
     <button id="csv">Export CSV</button>
     <button id="logout">Log out</button>
   </header>
-  <section id="tiles"></section>
-  <section class="grid">
-    <div class="card"><h2>Cumulative realized P&amp;L</h2><div class="chart"><canvas id="cum"></canvas></div></div>
-    <div class="card"><h2>Daily realized P&amp;L (UTC)</h2><div class="chart"><canvas id="day"></canvas></div></div>
-    <div class="card"><h2>Realized P&amp;L by coin (top and bottom 8)</h2><div class="chart"><canvas id="coin"></canvas></div></div>
-    <div class="card"><h2>Allocation, USD (top 10)</h2><div class="chart"><canvas id="alloc"></canvas></div></div>
+
+  <section class="hero">
+    <div>
+      <p class="muted">Portfolio value</p>
+      <p id="equity"></p>
+      <dl id="summary"></dl>
+    </div>
+    <figure>
+      <figcaption><span>Realized profit and loss</span><output id="hover"></output></figcaption>
+      <svg id="curve" viewBox="0 0 600 180" preserveAspectRatio="none" role="img" aria-label="Cumulative realized profit and loss"></svg>
+    </figure>
   </section>
-  <section class="card"><h2>Holdings</h2><div class="scroll"><table id="holdings"></table></div></section>
-  <section class="card"><h2>By coin</h2><div class="scroll"><table id="coins"></table></div></section>
-  <section class="card"><h2>Trade history (latest 200; CSV has all)</h2>
-    <input id="search" placeholder="Filter by symbol" aria-label="Filter by symbol"><div class="scroll"><table id="trades"></table></div></section>
-  <p class="note">Spot trades against USDT, FDUSD, USDC, BUSD and TUSD. Average-cost method. Coins you deposited or converted have no buy price, so they are left out of P&amp;L. Funding, futures and margin wallets are not included.</p>
+
+  <nav>
+    <div id="tabs" class="seg">
+      <button data-tab="positions" aria-pressed="true">Positions</button>
+      <button data-tab="journal">Journal</button>
+      <button data-tab="stats">Stats</button>
+      <button data-tab="trades">Trades</button>
+    </div>
+    <div id="range" class="seg" aria-label="Date range">
+      <button data-days="1">24h</button><button data-days="7">7d</button><button data-days="30">30d</button>
+      <button data-days="90">90d</button><button data-days="0" aria-pressed="true">All</button>
+    </div>
+  </nav>
+
+  <section id="positions" class="tab">
+    <div class="scroll"><table id="posTable"></table></div>
+    <h2>Other balances</h2>
+    <div class="scroll"><table id="otherTable"></table></div>
+  </section>
+
+  <section id="journal" class="tab" hidden>
+    <p class="muted">One row per sell order. Entry and exit include fees.</p>
+    <div class="scroll"><table id="journalTable"></table></div>
+  </section>
+
+  <section id="stats" class="tab" hidden>
+    <dl id="statList" class="ledger"></dl>
+    <h2>Profit calendar, last 12 weeks</h2>
+    <div id="calendar"></div>
+    <div class="cols">
+      <div><h2>By coin</h2><div id="byCoin" class="bars"></div></div>
+      <div><h2>By weekday sold</h2><div id="byDay" class="bars"></div></div>
+      <div><h2>By hour sold (your time)</h2><div id="byHour" class="bars"></div></div>
+      <div><h2>Allocation</h2><div id="alloc" class="bars"></div></div>
+    </div>
+  </section>
+
+  <section id="trades" class="tab" hidden>
+    <input id="search" placeholder="Filter by symbol" aria-label="Filter by symbol">
+    <div class="scroll"><table id="tradeTable"></table></div>
+    <p class="muted">Latest 200 fills. The CSV has all of them.</p>
+  </section>
+
+  <p class="muted">Spot trades against USD stablecoins, average-cost method. Deposited or converted coins have no buy price and are left out of profit and loss.</p>
 </main>
-<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<div id="toast" role="status"></div>
 <script src="app.js"></script>
 </body>
 </html>

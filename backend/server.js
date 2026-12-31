@@ -47,7 +47,7 @@ async function binance(path, params = {}, signed = false) {
 // ponytail: in-memory only; a restart rescans (a few minutes). Add Postgres if that gets annoying.
 const trades = new Map(); // "SYMBOL:id" -> trade
 const lastId = {};        // symbol -> highest trade id seen
-let balances = {}, prices = {}, pricesAt = 0, symbols = new Map();
+let balances = {}, prices = {}, changes = {}, pricesAt = 0, changesAt = 0, symbols = new Map();
 const status = { scanned: 0, total: 0, ready: false, live: false, error: null };
 
 async function syncSymbol(symbol) {
@@ -76,6 +76,13 @@ async function syncPrices() {
   if (Date.now() - pricesAt < 4000) return;
   pricesAt = Date.now();
   prices = Object.fromEntries((await binance('/api/v3/ticker/price')).map((p) => [p.symbol, +p.price]));
+}
+
+async function syncChanges() {
+  if (Date.now() - changesAt < 60_000) return; // weight 80, so once a minute
+  changesAt = Date.now();
+  const list = await binance('/api/v3/ticker/24hr', { type: 'MINI' });
+  changes = Object.fromEntries(list.map((t) => [t.symbol, +t.openPrice ? t.lastPrice / t.openPrice - 1 : 0]));
 }
 
 // Binance has no "all my trades" call, so ask every stablecoin pair once.
@@ -151,12 +158,15 @@ http.createServer(async (req, res) => {
     }
 
     await syncPrices().catch(report);
+    await syncChanges().catch(report);
     const since = +url.searchParams.get('since') || 0;
     const all = [...trades.values()].sort((a, b) => b.time - a.time);
     const inRange = all.filter((t) => t.time >= since);
+    const result = analyze(all, balances, prices, since);
+    for (const h of result.holdings) h.change = changes[h.asset + 'USDT'] ?? null;
     send(200, {
       status,
-      ...analyze(all, balances, prices, since),
+      ...result,
       recent: url.searchParams.has('all') ? inRange : inRange.slice(0, 200),
     });
   } catch (e) {

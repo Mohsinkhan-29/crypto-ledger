@@ -13,6 +13,10 @@ near(r.stats.realized, 30);
 near(r.stats.unrealized, 10);
 near(r.stats.equity, 160);
 assert.equal(r.stats.winRate, 1);
+near(r.closed[0].entry, 150);
+near(r.closed[0].exit, 180);
+near(r.closed[0].pct, 0.2);
+assert.equal(r.closed[0].heldMs, 2);
 
 // fee taken in the bought coin raises the average cost
 r = analyze([t(1, true, 1, 100, { commission: 0.01, commissionAsset: 'ABC' }), t(2, false, 0.99, 100)], {}, {});
