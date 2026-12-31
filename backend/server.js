@@ -167,6 +167,7 @@ http.createServer(async (req, res) => {
     send(200, {
       status,
       ...result,
+      allTime: since ? analyze(all, balances, prices).stats : result.stats,
       recent: url.searchParams.has('all') ? inRange : inRange.slice(0, 200),
     });
   } catch (e) {

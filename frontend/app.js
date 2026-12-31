@@ -94,7 +94,7 @@ function renderTrades() {
 }
 
 function render() {
-  const { stats: s, status, closed, coins, holdings } = data;
+  const { stats: s, allTime: a, status, closed, coins, holdings } = data;
   $('state').textContent = [
     status.live ? '● Live' : '○ Reconnecting',
     status.ready ? '' : `Loading history ${status.scanned} of ${status.total || '…'}, numbers are partial`,
@@ -102,12 +102,24 @@ function render() {
   ].filter(Boolean).join('. ');
 
   const today = sum(closed.filter((c) => dayKey(c.time) === dayKey(Date.now())).map((c) => c.pnl));
-  $('equity').textContent = usd(s.equity);
-  document.title = `${usd(s.equity)} · Coinfolio`;
-  pairs('summary', [
+  const total = a.realized + a.unrealized;
+  $('total').textContent = signed(total);
+  $('total').className = cls(total);
+  document.title = `${signed(total)} · Coinfolio`;
+  const line = (label, n) => [label, signed(n), cls(n)];
+  pairs('statement', [
+    line(`Won on ${a.wins} winning sells`, a.won),
+    line(`Lost on ${a.losses} losing sells`, a.lost),
+    line('Closed trades result', a.realized),
+    line('Open coins, if sold now', a.unrealized),
+  ]);
+  pairs('money', [
+    ['Money in your spot wallet now', usd(a.equity)],
     ['Realized today', signed(today), cls(today)],
-    ['Realized in range', signed(s.realized), cls(s.realized)],
-    ['Open positions, now', signed(s.unrealized), cls(s.unrealized)],
+    ['All fees paid', usd(a.fees)],
+    ['Closed trades before fees', signed(a.realized + a.closedFees), cls(a.realized + a.closedFees)],
+    ['Fees on closed trades', usd(a.closedFees)],
+    ...(a.untracked ? [[`Sold without a buy record (${a.untracked}), not counted`, usd(a.untrackedValue)]] : []),
   ]);
   curve(closed);
 
@@ -120,9 +132,9 @@ function render() {
     holdings.filter((h) => !open.includes(h) && h.value >= 1).map((h) => [h.asset, num(h.qty), num(h.price), [pct(h.change), cls(h.change)], usd(h.value)]),
     'Nothing else worth $1 or more.');
 
-  table('journalTable', ['Coin', 'Sold', 'Profit', 'Return', 'Entry', 'Exit', 'Quantity', 'Held'],
-    closed.slice(-300).reverse().map((c) => [c.asset, when(c.time), [signed(c.pnl), cls(c.pnl)], [pct(c.pct), cls(c.pct)],
-      num(c.entry), num(c.exit), num(c.qty), held(c.heldMs)]),
+  table('journalTable', ['Coin', 'Profit', 'Return', 'Paid', 'Got back', 'Fees', 'Sold', 'Entry', 'Exit', 'Held'],
+    closed.slice(-300).reverse().map((c) => [c.asset, [signed(c.pnl), cls(c.pnl)], [pct(c.pct), cls(c.pct)], usd(c.paid), usd(c.got), usd(c.fees),
+      when(c.time), num(c.entry), num(c.exit), held(c.heldMs)]),
     'No sells in this range. Pick a longer range.');
 
   let streak = 0;

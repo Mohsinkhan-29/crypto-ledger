@@ -27,14 +27,17 @@
 
   <section class="hero">
     <div>
-      <p class="muted">Portfolio value</p>
-      <p id="equity"></p>
-      <dl id="summary"></dl>
+      <p class="muted">All-time result, after fees</p>
+      <p id="total"></p>
+      <dl id="statement" class="ledger one"></dl>
     </div>
-    <figure>
-      <figcaption><span>Realized profit and loss</span><output id="hover"></output></figcaption>
-      <svg id="curve" viewBox="0 0 600 180" preserveAspectRatio="none" role="img" aria-label="Cumulative realized profit and loss"></svg>
-    </figure>
+    <div>
+      <dl id="money" class="ledger one"></dl>
+      <figure>
+        <figcaption><span>Closed trades over time</span><output id="hover"></output></figcaption>
+        <svg id="curve" viewBox="0 0 600 180" preserveAspectRatio="none" role="img" aria-label="Cumulative realized profit and loss"></svg>
+      </figure>
+    </div>
   </section>
 
   <nav>
@@ -57,7 +60,7 @@
   </section>
 
   <section id="journal" class="tab" hidden>
-    <p class="muted">One row per sell order. Entry and exit include fees.</p>
+    <p class="muted">One row per sell order. Paid and got back already include fees.</p>
     <div class="scroll"><table id="journalTable"></table></div>
   </section>
 

@@ -22,6 +22,14 @@ assert.equal(r.closed[0].heldMs, 2);
 r = analyze([t(1, true, 1, 100, { commission: 0.01, commissionAsset: 'ABC' }), t(2, false, 0.99, 100)], {}, {});
 near(r.stats.realized, -1);
 
+// money statement: paid, got back, fees, won and lost
+r = analyze([t(1, true, 1, 100, { commission: 0.1 }), t(2, false, 1, 110, { commission: 0.2 })], {}, {});
+near(r.closed[0].paid, 100.1);
+near(r.closed[0].got, 109.8);
+near(r.closed[0].fees, 0.3);
+near(r.stats.won, 9.7);
+near(r.stats.lost, 0);
+
 // selling coins that were deposited (never bought) is not counted as profit
 r = analyze([t(1, false, 5, 10)], {}, {});
 near(r.stats.realized, 0);
