@@ -1,5 +1,6 @@
 import assert from 'node:assert';
 import { analyze } from './analytics.js';
+import { fetchDeposits } from './deposits.js';
 
 const t = (id, isBuyer, qty, price, extra = {}) => ({
   id, orderId: id, time: id, symbol: 'ABCUSDT', base: 'ABC', isBuyer, qty, price,
@@ -40,3 +41,14 @@ r = analyze([t(1, true, 1, 100), t(5, false, 1, 90)], {}, {}, 4);
 near(r.stats.realized, -10);
 near(r.stats.maxDrawdown, 10);
 console.log('ok');
+
+// deposits: completed ones only, stablecoins at $1, a failing source is reported
+const fake = async (path, q) => {
+  if (path.includes('hisrec')) return q.endTime === 1e12 ? [{ status: 1, coin: 'USDT', amount: '50', insertTime: 1 }, { status: 0, coin: 'USDT', amount: '9', insertTime: 2 }] : [];
+  throw new Error('no permission');
+};
+const d = await fetchDeposits(fake, {}, 1e12);
+assert.equal(d.list.length, 1);
+near(d.list[0].usd, 50);
+assert.equal(d.error, 'P2P: no permission');
+console.log('deposits ok');

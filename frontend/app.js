@@ -43,45 +43,123 @@ function bars(id, items, format = signed, className) {
   if (!max) $(id).append(el('p', 'No sells in this range yet.', 'muted'));
 }
 
-function curve(closed) {
-  const svg = $('curve');
-  let total = 0;
-  const points = [{ time: closed[0]?.time, total: 0 }, ...closed.map((c) => ({ time: c.time, total: (total += c.pnl) }))];
-  $('hover').textContent = closed.length ? signed(total) : 'No sells in this range yet';
-  $('hover').className = cls(total);
-  if (!closed.length) return svg.replaceChildren();
-  const lo = Math.min(...points.map((p) => p.total)), span = Math.max(...points.map((p) => p.total)) - lo || 1;
-  const x = (i) => (i / (points.length - 1)) * 600, y = (v) => 172 - ((v - lo) / span) * 164;
-  const make = (tag, attrs) => { const e = document.createElementNS('http://www.w3.org/2000/svg', tag); for (const k in attrs) e.setAttribute(k, attrs[k]); return e; };
-  const cross = make('line', { y1: 0, y2: 180, x1: -9, x2: -9 });
-  svg.replaceChildren(
-    make('line', { x1: 0, x2: 600, y1: y(0), y2: y(0), 'stroke-dasharray': '4 4' }), cross,
-    make('path', { d: points.map((p, i) => `${i ? 'L' : 'M'}${x(i)} ${y(p.total)}`).join('') }));
-  svg.onpointermove = (e) => {
-    const box = svg.getBoundingClientRect();
-    const i = Math.max(1, Math.round(((e.clientX - box.left) / box.width) * (points.length - 1)));
-    const p = points[Math.min(i, points.length - 1)];
-    cross.setAttribute('x1', x(i)); cross.setAttribute('x2', x(i));
-    $('hover').textContent = `${when(p.time)}  ${signed(p.total)}`;
-    $('hover').className = cls(p.total);
+const svgEl = (tag, attrs, text) => {
+  const e = document.createElementNS('http://www.w3.org/2000/svg', tag);
+  for (const k in attrs) e.setAttribute(k, attrs[k]);
+  if (text != null) e.textContent = text;
+  return e;
+};
+
+// Step chart over time. events: [{ time, add: [delta per series], label }], oldest first.
+function chart(id, series, events, empty) {
+  const svg = $(id), tip = svg.nextElementSibling;
+  const W = svg.clientWidth || 600, H = 240, L = 62, R = 10, T = 10, B = 26;
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+  if (!events.length) { tip.hidden = true; return svg.replaceChildren(svgEl('text', { x: W / 2, y: H / 2, 'text-anchor': 'middle' }, empty)); }
+  const totals = series.map(() => 0);
+  const points = events.map((e) => ({ ...e, totals: e.add.map((v, i) => (totals[i] += v)) }));
+  const all = [0, ...points.flatMap((p) => p.totals)];
+  let lo = Math.min(...all), hi = Math.max(...all);
+  if (lo === hi) hi = lo + 1;
+  const rough = (hi - lo) / 4, mag = 10 ** Math.floor(Math.log10(rough));
+  const step = mag * [1, 2, 5, 10].find((m) => m * mag >= rough);
+  lo = Math.floor(lo / step) * step; hi = Math.ceil(hi / step) * step;
+  const t0 = points[0].time, t1 = Math.max(Date.now(), t0 + 1);
+  const x = (t) => L + ((t - t0) / (t1 - t0)) * (W - L - R);
+  const y = (v) => T + ((hi - v) / (hi - lo)) * (H - T - B);
+  const nodes = [];
+  for (let v = lo; v <= hi + step / 2; v += step) {
+    nodes.push(svgEl('line', { x1: L, x2: W - R, y1: y(v), y2: y(v), class: Math.abs(v) < step / 2 ? 'zero' : 'grid' }),
+      svgEl('text', { x: L - 8, y: y(v) + 4, 'text-anchor': 'end' }, usd(v).replace(/\.00$/, '')));
+  }
+  const ticks = W < 500 ? 3 : 6;
+  for (let i = 0; i < ticks; i++) {
+    const t = t0 + ((t1 - t0) * i) / (ticks - 1);
+    nodes.push(svgEl('text', { x: x(t), y: H - 8, 'text-anchor': i === 0 ? 'start' : i === ticks - 1 ? 'end' : 'middle' },
+      new Date(t).toLocaleDateString([], { day: 'numeric', month: 'short' })));
+  }
+  series.forEach((s, i) => nodes.push(svgEl('path', {
+    class: `line ${s.cls}`,
+    d: `M${x(t0)} ${y(0)}` + points.map((p) => `H${x(p.time)}V${y(p.totals[i])}`).join('') + `H${x(t1)}`,
+  })));
+  const cross = svgEl('line', { y1: T, y2: H - B, class: 'cross' });
+  const dots = series.map((s) => svgEl('circle', { r: 4, class: s.cls }));
+  svg.replaceChildren(...nodes, cross, ...dots);
+
+  const show = (at) => {
+    svg.at = at; // remembered so the 5-second refresh keeps the tooltip
+    const visible = at != null;
+    tip.hidden = !visible;
+    for (const n of [cross, ...dots]) n.style.display = visible ? '' : 'none';
+    if (!visible) return;
+    let p = points[0]; // nearest event
+    for (const q of points) if (Math.abs(x(q.time) - at) < Math.abs(x(p.time) - at)) p = q;
+    cross.setAttribute('x1', x(p.time)); cross.setAttribute('x2', x(p.time));
+    dots.forEach((d, i) => { d.setAttribute('cx', x(p.time)); d.setAttribute('cy', y(p.totals[i])); });
+    tip.replaceChildren(el('strong', when(p.time)), el('div', p.label),
+      ...series.map((s, i) => { const row = el('div', '', 'row'); row.append(el('span', s.name, s.cls), el('b', usd(p.totals[i]))); return row; }));
+    tip.style.left = `${Math.max(0, Math.min(x(p.time) + 12, W - tip.offsetWidth))}px`;
   };
-  svg.onpointerleave = () => curve(closed);
+  svg.onpointermove = svg.onpointerdown = (e) => show(e.clientX - svg.getBoundingClientRect().left);
+  svg.onpointerleave = (e) => { if (e.pointerType === 'mouse') show(null); };
+  show(svg.at);
 }
 
+function drawCharts({ closed, deposits }) {
+  const sale = (c) => `${c.asset} sold: ${signed(c.pnl)} (${pct(c.pct)})`;
+  chart('curve', [{ name: 'Running total', cls: 'c-total' }],
+    closed.map((c) => ({ time: c.time, add: [c.pnl], label: sale(c) })), 'No sells in this range yet');
+
+  const since = days ? Date.now() - days * 864e5 : 0;
+  const series = [{ name: 'Deposited', cls: 'c-dep' }, { name: 'Total won', cls: 'c-win' }, { name: 'Total lost', cls: 'c-loss' }];
+  chart('flow', series, [
+    ...deposits.list.filter((d) => d.time >= since).map((d) => ({ time: d.time, add: [d.usd, 0, 0], label: `${d.via}: ${num(d.amount)} ${d.asset} (${usd(d.usd)})` })),
+    ...closed.map((c) => ({ time: c.time, add: [0, Math.max(c.pnl, 0), Math.max(-c.pnl, 0)], label: sale(c) })),
+  ].sort((a, b) => a.time - b.time), 'Nothing to show in this range yet');
+
+  const shown = deposits.list.filter((d) => d.time >= since);
+  $('legend').replaceChildren(...series.map((s, i) => el('span', `${s.name} ${usd(i === 0 ? sum(shown.map((d) => d.usd))
+    : sum(closed.map((c) => Math.max(i === 1 ? c.pnl : -c.pnl, 0))))}`, s.cls)));
+  $('flowNote').textContent = !deposits.loaded ? 'Loading deposits…'
+    : deposits.error ? `Some deposits could not be loaded. ${deposits.error}`
+    : 'Deposits are crypto deposits (last 2 years) and P2P buys (last 6 months).';
+}
+
+let monthOffset = 0, pickedDay = '';
 function calendar(closed) {
-  const totals = {};
-  for (const c of closed) totals[dayKey(c.time)] = (totals[dayKey(c.time)] || 0) + c.pnl;
-  const max = Math.max(...Object.values(totals).map(Math.abs), 0);
-  const today = new Date(), cells = [];
-  const count = 77 + ((today.getDay() + 6) % 7) + 1; // 11 full weeks plus this one, Monday first
-  for (let i = count - 1; i >= 0; i--) {
-    const d = new Date(today.getFullYear(), today.getMonth(), today.getDate() - i);
-    const v = totals[dayKey(d)], cell = el('i');
-    cell.title = `${d.toDateString()}: ${v == null ? 'no sells' : signed(v)}`;
-    if (v) cell.style.background = `color-mix(in srgb, var(--${v > 0 ? 'pos' : 'neg'}) ${30 + (70 * Math.abs(v)) / max}%, var(--line))`;
+  const byDay = {};
+  for (const c of closed) (byDay[dayKey(c.time)] ||= []).push(c);
+  const totalOf = (list) => sum(list.map((c) => c.pnl));
+  const now = new Date();
+  const first = new Date(now.getFullYear(), now.getMonth() + monthOffset, 1);
+  const length = new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate();
+  const month = [];
+  const cells = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((d) => el('b', d));
+  for (let i = 0; i < (first.getDay() + 6) % 7; i++) cells.push(el('span'));
+  for (let n = 1; n <= length; n++) {
+    const d = new Date(first.getFullYear(), first.getMonth(), n), key = dayKey(d);
+    const list = byDay[key] || [], v = totalOf(list);
+    month.push(...list);
+    const cell = el('button', '', `day ${list.length ? cls(v) : ''}${key === pickedDay ? ' picked' : ''}`);
+    cell.append(el('small', n), el('span', list.length ? (v > 0 ? '+' : '') + v.toFixed(Math.abs(v) < 100 ? 2 : 0) : ''));
+    cell.setAttribute('aria-label', `${d.toDateString()}: ${list.length ? signed(v) : 'no sells'}`);
+    cell.onclick = () => { pickedDay = key; calendar(closed); };
+    cell.onpointerenter = (e) => { if (e.pointerType === 'mouse') dayInfo(key, byDay[key]); };
+    cell.onpointerleave = () => dayInfo(pickedDay, byDay[pickedDay]);
     cells.push(cell);
   }
+  $('month').textContent = `${first.toLocaleDateString([], { month: 'long', year: 'numeric' })}: ${signed(totalOf(month))}`;
   $('calendar').replaceChildren(...cells);
+  $('next').disabled = monthOffset >= 0;
+  dayInfo(pickedDay, byDay[pickedDay]);
+}
+
+function dayInfo(key, list = []) {
+  if (!key) return $('dayInfo').replaceChildren(el('p', 'Tap or point at a day to see its sells.'));
+  const wins = list.filter((c) => c.pnl > 0).length;
+  $('dayInfo').replaceChildren(
+    el('p', `${new Date(key + 'T00:00').toDateString()}: ${list.length ? `${signed(sum(list.map((c) => c.pnl)))} from ${list.length} sells, ${wins} won, ${list.length - wins} not, fees ${usd(sum(list.map((c) => c.fees)))}` : 'no sells'}`),
+    ...list.map((c) => el('p', `${c.asset}  ${signed(c.pnl)}  (${pct(c.pct)}), paid ${usd(c.paid)}, got ${usd(c.got)}`, cls(c.pnl))));
 }
 
 function renderTrades() {
@@ -121,7 +199,7 @@ function render() {
     ['Fees on closed trades', usd(a.closedFees)],
     ...(a.untracked ? [[`Sold without a buy record (${a.untracked}), not counted`, usd(a.untrackedValue)]] : []),
   ]);
-  curve(closed);
+  drawCharts(data);
 
   const open = holdings.filter((h) => h.avg !== null && h.value >= 1);
   table('posTable', ['Coin', 'Profit', 'Return', 'Price', '24h', 'Avg entry', 'Break-even', 'Value', 'Held'],
@@ -150,7 +228,7 @@ function render() {
     ['Sell orders', String(s.sells)], ['Fees paid', usd(s.fees)], ['Volume', usd(s.volume)],
     ['Sells without buy price', String(s.untracked)],
   ]);
-  calendar(closed);
+  calendar(data.allClosed);
 
   const group = (keys, keyOf) => keys.map((label, i) => [label, sum(closed.filter((c) => keyOf(new Date(c.time)) === i).map((c) => c.pnl))]);
   const ends = coins.length > 12 ? [...coins.slice(0, 6), ...coins.slice(-6)] : coins;
@@ -233,6 +311,9 @@ $('range').onclick = ({ target }) => {
   refresh();
 };
 $('search').oninput = renderTrades;
+$('prev').onclick = () => { monthOffset--; pickedDay = ''; calendar(data.allClosed); };
+$('next').onclick = () => { monthOffset++; pickedDay = ''; calendar(data.allClosed); };
+window.onresize = () => data && drawCharts(data);
 $('alerts').hidden = !('Notification' in window) || Notification.permission !== 'default';
 $('alerts').onclick = async () => { await Notification.requestPermission(); $('alerts').hidden = true; };
 $('csv').onclick = async () => {

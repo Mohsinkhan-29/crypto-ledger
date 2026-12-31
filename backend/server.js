@@ -1,6 +1,7 @@
 import http from 'node:http';
 import { createHmac, createHash, timingSafeEqual } from 'node:crypto';
 import { analyze, STABLES } from './analytics.js';
+import { fetchDeposits } from './deposits.js';
 
 const {
   BINANCE_API_KEY: KEY,
@@ -48,6 +49,7 @@ async function binance(path, params = {}, signed = false) {
 const trades = new Map(); // "SYMBOL:id" -> trade
 const lastId = {};        // symbol -> highest trade id seen
 let balances = {}, prices = {}, changes = {}, pricesAt = 0, changesAt = 0, symbols = new Map();
+let deposits = { list: [], error: null, loaded: false };
 const status = { scanned: 0, total: 0, ready: false, live: false, error: null };
 
 async function syncSymbol(symbol) {
@@ -91,6 +93,7 @@ async function fullScan() {
   symbols = new Map(info.symbols.filter((s) => STABLES.includes(s.quoteAsset)).map((s) => [s.symbol, s.baseAsset]));
   await syncPrices();
   await syncBalances();
+  syncDeposits().catch(report); // runs beside the trade scan
   const list = [...symbols.keys()].sort((a, b) => (symbols.get(b) in balances) - (symbols.get(a) in balances));
   status.total = list.length;
   for (status.scanned = 0; status.scanned < list.length; status.scanned++) {
@@ -107,6 +110,10 @@ async function resync() {
   await syncBalances();
   const active = [...symbols.keys()].filter((s) => lastId[s] !== undefined || symbols.get(s) in balances);
   for (const s of active) { await syncSymbol(s); await sleep(+SCAN_GAP_MS); }
+}
+
+async function syncDeposits() {
+  deposits = { ...(await fetchDeposits(binance, prices)), loaded: true };
 }
 
 const report = (e) => { status.error = e.message; console.error(e.message); };
@@ -164,10 +171,13 @@ http.createServer(async (req, res) => {
     const inRange = all.filter((t) => t.time >= since);
     const result = analyze(all, balances, prices, since);
     for (const h of result.holdings) h.change = changes[h.asset + 'USDT'] ?? null;
+    const full = since ? analyze(all, balances, prices) : result;
     send(200, {
       status,
       ...result,
-      allTime: since ? analyze(all, balances, prices).stats : result.stats,
+      allTime: full.stats,
+      allClosed: full.closed, // the calendar ignores the date range
+      deposits,
       recent: url.searchParams.has('all') ? inRange : inRange.slice(0, 200),
     });
   } catch (e) {
@@ -180,7 +190,7 @@ async function start() {
   try {
     await fullScan();
     status.error = null;
-    setInterval(() => resync().catch(report), 10 * 60_000);
+    setInterval(() => resync().then(syncDeposits).catch(report), 10 * 60_000);
   } catch (e) {
     report(e);
     setTimeout(start, 60_000);

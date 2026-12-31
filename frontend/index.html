@@ -4,13 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src https: http://localhost:*">
-<title>Coinfolio</title>
+<title>MK binance portfolio</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&display=swap">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <form id="login" hidden>
-  <h1>Coinfolio</h1>
+  <h1>MK binance portfolio</h1>
   <label>Dashboard password <input id="pass" type="password" autocomplete="current-password" required></label>
   <button>Open dashboard</button>
   <p id="loginError" class="neg" role="alert"></p>
@@ -33,12 +33,18 @@
     </div>
     <div>
       <dl id="money" class="ledger one"></dl>
-      <figure>
-        <figcaption><span>Closed trades over time</span><output id="hover"></output></figcaption>
-        <svg id="curve" viewBox="0 0 600 180" preserveAspectRatio="none" role="img" aria-label="Cumulative realized profit and loss"></svg>
-      </figure>
     </div>
   </section>
+
+  <figure>
+    <figcaption><h2>Closed trades over time</h2></figcaption>
+    <div class="plot"><svg id="curve" role="img" aria-label="Running total of closed trade profit"></svg><div class="tip" hidden></div></div>
+  </figure>
+  <figure>
+    <figcaption><h2>Deposits, profits and losses</h2><span id="legend"></span></figcaption>
+    <div class="plot"><svg id="flow" role="img" aria-label="Total deposited, total won and total lost over time"></svg><div class="tip" hidden></div></div>
+    <p id="flowNote" class="muted"></p>
+  </figure>
 
   <nav>
     <div id="tabs" class="seg">
@@ -66,8 +72,12 @@
 
   <section id="stats" class="tab" hidden>
     <dl id="statList" class="ledger"></dl>
-    <h2>Profit calendar, last 12 weeks</h2>
+    <div class="calhead">
+      <h2>Profit calendar</h2>
+      <div class="seg"><button id="prev" aria-label="Previous month">‹</button><span id="month"></span><button id="next" aria-label="Next month">›</button></div>
+    </div>
     <div id="calendar"></div>
+    <div id="dayInfo" class="muted"></div>
     <div class="cols">
       <div><h2>By coin</h2><div id="byCoin" class="bars"></div></div>
       <div><h2>By weekday sold</h2><div id="byDay" class="bars"></div></div>

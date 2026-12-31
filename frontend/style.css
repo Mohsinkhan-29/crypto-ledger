@@ -15,10 +15,15 @@ header{display:flex;flex-wrap:wrap;gap:8px;align-items:center}header h1{margin-r
 #total{font-size:clamp(36px,6vw,58px);font-weight:600;letter-spacing:-.02em;line-height:1.15;margin-bottom:16px}
 .ledger div{display:flex;justify-content:space-between;gap:12px;padding:7px 0;border-top:1px solid var(--line)}
 dd{font-weight:500}
-figcaption{display:flex;justify-content:space-between;gap:8px;margin-bottom:8px}
-#curve{width:100%;height:150px;display:block;touch-action:pan-y}
-#curve path{fill:none;stroke:var(--accent);stroke-width:2;vector-effect:non-scaling-stroke}
-#curve line{stroke:var(--line);vector-effect:non-scaling-stroke}
+figure{margin-top:8px}figcaption{display:flex;flex-wrap:wrap;gap:4px 16px;justify-content:space-between;align-items:baseline}figcaption h2{margin:20px 0 10px}
+#legend{display:flex;flex-wrap:wrap;gap:4px 16px}#legend span::before{content:'';display:inline-block;width:14px;height:3px;margin-right:6px;vertical-align:middle;background:currentColor}
+.c-total,.c-dep{color:var(--accent)}.c-win{color:var(--pos)}.c-loss{color:var(--neg)}
+.plot{position:relative;background:var(--panel);border-radius:8px;padding:8px}
+.plot svg{width:100%;height:240px;display:block;touch-action:pan-y}
+.plot text{fill:var(--muted);font-size:12px}.plot .grid{stroke:var(--line)}.plot .zero{stroke:var(--muted)}.plot .cross{stroke:var(--muted);stroke-dasharray:3 3}
+.plot path.line{fill:none;stroke:currentColor;stroke-width:2;stroke-linejoin:round}.plot path.c-loss{stroke-dasharray:6 3}.plot circle{fill:currentColor}
+.tip{position:absolute;top:8px;min-width:200px;max-width:280px;pointer-events:none;background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:8px 10px;z-index:2}
+.tip .row{display:flex;justify-content:space-between;gap:16px}
 nav{display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between;margin:18px 0 12px}
 .seg{display:flex;gap:2px;background:var(--line);padding:2px;border-radius:8px}
 .seg button{border:0;background:none;padding:6px 12px}.seg button[aria-pressed=true]{background:var(--panel);font-weight:600}
@@ -30,8 +35,14 @@ th{position:sticky;top:0;background:var(--panel);color:var(--muted);font-weight:
 td.empty{text-align:left;font-weight:400;color:var(--muted);white-space:normal}
 .ledger{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));column-gap:32px}
 .ledger.one{grid-template-columns:1fr}.ledger.one div:nth-child(3){font-weight:600}#money{margin-bottom:20px}
-#calendar{display:grid;grid-auto-flow:column;grid-template-rows:repeat(7,1fr);grid-auto-columns:1fr;gap:3px;max-width:520px}
-#calendar i{aspect-ratio:1;border-radius:3px;background:var(--line)}
+.calhead{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin:28px 0 10px}.calhead h2{margin:0}
+.calhead span{padding:6px 10px;font-weight:500}button:disabled{opacity:.35;cursor:default}
+#calendar{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}#calendar>b{font-weight:500;color:var(--muted);text-align:center}
+.day{display:flex;flex-direction:column;justify-content:space-between;align-items:stretch;height:64px;padding:4px 6px;text-align:left;overflow:hidden}
+.day small{color:var(--muted)}.day span{text-align:right;font-weight:600;white-space:nowrap}
+.day.pos{background:color-mix(in srgb,var(--pos) 18%,var(--panel));border-color:var(--pos)}.day.neg{background:color-mix(in srgb,var(--neg) 18%,var(--panel));border-color:var(--neg)}
+.day.picked{outline:2px solid var(--accent)}#dayInfo{margin-top:10px}#dayInfo p{white-space:pre-wrap}
+@media(max-width:520px){.day{height:52px;padding:2px 3px}.day span{font-size:10px}}
 .cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));column-gap:32px}
 .bars div{display:grid;grid-template-columns:64px 1fr 90px;gap:8px;align-items:center;padding:3px 0}
 .bars i{display:block;height:10px;border-radius:0 3px 3px 0;background:currentColor}.bars span:last-child{text-align:right}
