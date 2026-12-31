@@ -3,10 +3,12 @@ const BACKEND = 'https://coinfolio-api-oirs.onrender.com';
 const API = location.hostname === 'localhost' ? 'http://localhost:4000' : BACKEND;
 
 const $ = (id) => document.getElementById(id);
+// sessionStorage: the password is forgotten when the tab closes
 const store = {
-  get: (k) => { try { return localStorage.getItem(k) || ''; } catch { return ''; } },
-  set: (k, v) => { try { localStorage.setItem(k, v); } catch {} },
+  get: (k) => { try { return sessionStorage.getItem(k) || ''; } catch { return ''; } },
+  set: (k, v) => { try { sessionStorage.setItem(k, v); } catch {} },
 };
+try { localStorage.removeItem('pass'); } catch {} // saved by older versions
 let pass = store.get('pass'), days = 0, data, timer, run = 0, seen = 0;
 
 const usd = (n) => (n == null ? '–' : (n < 0 ? '-$' : '$') + Math.abs(n).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }));

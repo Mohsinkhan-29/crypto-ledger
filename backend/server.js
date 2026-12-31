@@ -7,7 +7,7 @@ const {
   BINANCE_API_KEY: KEY,
   BINANCE_API_SECRET: SECRET,
   DASHBOARD_PASSWORD: PASSWORD,
-  ALLOWED_ORIGIN = '*',
+  ALLOWED_ORIGIN = '', // your Vercel URL; comma-separate several
   BINANCE_REST = 'https://api.binance.com',
   BINANCE_WS = 'wss://ws-api.binance.com:443/ws-api/v3',
   PORT = 3000,
@@ -16,6 +16,12 @@ const {
 
 if (!KEY || !SECRET || !PASSWORD || PASSWORD.length < 12) {
   console.error('Set BINANCE_API_KEY, BINANCE_API_SECRET and DASHBOARD_PASSWORD (12+ characters).');
+  process.exit(1);
+}
+
+const origins = ALLOWED_ORIGIN.split(',').map((o) => o.trim().replace(/\/+$/, '')).filter(Boolean);
+if (!origins.length || origins.includes('*')) {
+  console.error('Set ALLOWED_ORIGIN to your dashboard URL, e.g. https://your-app.vercel.app ("*" is not allowed).');
   process.exit(1);
 }
 
@@ -147,12 +153,23 @@ const failures = new Map();
 setInterval(() => failures.clear(), 15 * 60_000).unref();
 
 http.createServer(async (req, res) => {
-  res.setHeader('Access-Control-Allow-Origin', ALLOWED_ORIGIN);
-  res.setHeader('Access-Control-Allow-Headers', 'Authorization');
+  res.setHeader('Vary', 'Origin');
   res.setHeader('Cache-Control', 'no-store');
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('X-Frame-Options', 'DENY');
+  res.setHeader('Referrer-Policy', 'no-referrer');
+  res.setHeader('Content-Security-Policy', "default-src 'none'");
+  res.setHeader('Strict-Transport-Security', 'max-age=31536000');
   const send = (code, body) => res.writeHead(code, { 'Content-Type': 'application/json' }).end(JSON.stringify(body));
   try {
+    const { origin } = req.headers;
+    if (origin) {
+      if (!origins.includes(origin)) return send(403, { error: 'Origin not allowed' });
+      res.setHeader('Access-Control-Allow-Origin', origin);
+      res.setHeader('Access-Control-Allow-Headers', 'Authorization');
+    }
     if (req.method === 'OPTIONS') return res.writeHead(204).end();
+    if (req.method !== 'GET') return send(405, { error: 'Read only' });
     const url = new URL(req.url, 'http://x');
     if (url.pathname === '/health') return send(200, { ok: true });
     if (url.pathname !== '/api/data') return send(404, { error: 'Not found' });
@@ -186,8 +203,25 @@ http.createServer(async (req, res) => {
   }
 }).listen(PORT, () => console.log(`Listening on ${PORT}`));
 
+// A leaked key should only be able to read, so anything more stops the server.
+async function checkKey() {
+  const p = await binance('/sapi/v1/account/apiRestrictions', {}, true);
+  const extra = ['enableWithdrawals', 'enableSpotAndMarginTrading', 'enableInternalTransfer', 'permitsUniversalTransfer',
+    'enableMargin', 'enableFutures', 'enableVanillaOptions', 'enablePortfolioMarginTrading', 'enableFixApiTrade'].filter((k) => p[k]);
+  if (extra.length) {
+    console.error(`Refusing this API key. Turn off in Binance: ${extra.join(', ')}. Only "Enable Reading" should be on.`);
+    process.exit(1);
+  }
+}
+
+let keyChecked = false;
 async function start() {
   try {
+    if (!keyChecked) {
+      await checkKey();
+      keyChecked = true;
+      stream();
+    }
     await fullScan();
     status.error = null;
     setInterval(() => resync().then(syncDeposits).catch(report), 10 * 60_000);
@@ -197,4 +231,3 @@ async function start() {
   }
 }
 start();
-stream();

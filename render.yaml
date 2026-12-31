@@ -18,4 +18,4 @@ services:
       - key: DASHBOARD_PASSWORD
         sync: false
       - key: ALLOWED_ORIGIN
-        value: "*"
+        sync: false
