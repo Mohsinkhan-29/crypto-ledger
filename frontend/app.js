@@ -1,5 +1,5 @@
 // ↓ Your Render backend URL (no trailing slash)
-const BACKEND = 'https://coinfolio-api.onrender.com';
+const BACKEND = 'https://coinfolio-api-oirs.onrender.com';
 const API = location.hostname === 'localhost' ? 'http://localhost:4000' : BACKEND;
 
 const $ = (id) => document.getElementById(id);
